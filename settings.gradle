@@ -1,0 +1,2 @@
+rootProject.name = 'restaurant-ordering-system'
+include 'common', 'server', 'customer', 'kitchen', 'admin'

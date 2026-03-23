@@ -1,0 +1,37 @@
+apply plugin: 'application'
+
+ext {
+    javafxVersion = '21.0.5'
+    jfxPlatform = {
+        def name = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+        if (name.contains('win'))  return 'win'
+        if (name.contains('mac'))  return 'mac'
+        return 'linux'
+    }()
+}
+
+application {
+    mainClass = 'com.restaurant.kitchen.KitchenApp'
+}
+
+dependencies {
+    implementation project(':common')
+    implementation 'com.google.code.gson:gson:2.10.1'
+    implementation "org.openjfx:javafx-base:${javafxVersion}:${jfxPlatform}"
+    implementation "org.openjfx:javafx-graphics:${javafxVersion}:${jfxPlatform}"
+    implementation "org.openjfx:javafx-controls:${javafxVersion}:${jfxPlatform}"
+    implementation "org.openjfx:javafx-fxml:${javafxVersion}:${jfxPlatform}"
+}
+
+run {
+    doFirst {
+        def jfxPath = configurations.runtimeClasspath
+            .filter { it.name.contains('javafx') }
+            .asPath
+        jvmArgs = [
+            '--module-path', jfxPath,
+            '--add-modules', 'javafx.controls,javafx.fxml,javafx.graphics,javafx.base',
+            '--enable-native-access=ALL-UNNAMED'
+        ]
+    }
+}

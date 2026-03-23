@@ -1,0 +1,10 @@
+apply plugin: 'application'
+
+application {
+    mainClass = 'com.restaurant.server.ServerMain'
+}
+
+dependencies {
+    implementation project(':common')
+    implementation 'com.google.code.gson:gson:2.10.1'
+}

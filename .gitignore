@@ -1,0 +1,18 @@
+# Gradle
+.gradle/
+**/.gradle/
+build/
+**/build/
+.idea/
+
+# Java
+*.class
+*.log
+*.iml
+.classpath
+.project
+
+# Local-only images / notes
+pictures/
+LECTURE_OVERVIEW.md
+
