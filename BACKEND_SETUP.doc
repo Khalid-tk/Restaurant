@@ -1,0 +1,344 @@
+{\rtf1\ansi\deff0
+{\fonttbl{\f0 Segoe UI;}{\f1 Consolas;}}
+\fs24
+\par\pard\sa200\sb200\b\fs36 Backend Guide for Complete Beginners (Build From Scratch)\b0\fs24
+\par
+\par This is a **beginner-friendly** guide that explains how you would build the backend (server) from zero and how to run the whole system. It avoids jargon where possible and explains new words as you go.
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 0. Tiny glossary (read this first)\b0\fs24
+\par
+\par\pard\li360\sa60\sb60 \bullet\tab **Backend / Server**: the \u8220?central brain\u8221? that stores the menu and orders and tells everyone what changed.
+\par\pard\li360\sa60\sb60 \bullet\tab **Client**: an app that connects to the server (customer tablet, kitchen screen, admin app).
+\par\pard\li360\sa60\sb60 \bullet\tab **Socket**: a connection between two programs over the network (like a phone call line).
+\par\pard\li360\sa60\sb60 \bullet\tab **TCP**: a reliable type of socket connection.
+\par\pard\li360\sa60\sb60 \bullet\tab **JSON**: a text format to send structured data, e.g. `\{ \\"type\\": \\"GET_MENU\\" \}`.
+\par\pard\li360\sa60\sb60 \bullet\tab **Line-delimited JSON**: we send **one JSON object per line**. Every message ends with Enter/newline.
+\par\pard\li360\sa60\sb60 \bullet\tab **Broadcast**: the server sends a message to **all connected clients** (for live updates).
+\par\pard\li360\sa60\sb60 \bullet\tab **Thread**: a \u8220?worker\u8221? that lets code run in parallel (so many clients can be handled at once).
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 1. What you are building\b0\fs24
+\par
+\par You are building a restaurant system with:
+\par\pard\li360\sa60\sb60 \bullet\tab a **server** that runs once (port `9090`)
+\par\pard\li360\sa60\sb60 \bullet\tab multiple **clients** (customer/kitchen/admin) that connect to it
+\par
+\par The server must do 3 simple things:
+\par 1. **Remember** the menu and orders (in memory)
+\par 2. **Answer** client requests (like \u8220?give me the menu\u8221?)
+\par 3. **Push updates** (like \u8220?a new order arrived\u8221?) using broadcasts
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 2. What you need installed\b0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 2.1 Install Java 17\b0\fs24
+\par
+\par Install a **JDK 17** (Java Development Kit). This project is designed around Java 17.
+\par
+\par\pard\sa140\sb140\b\fs26 2.2 Use the Gradle Wrapper (already in the project)\b0\fs24
+\par
+\par You do NOT need to install Gradle manually. The project includes:
+\par\pard\li360\sa60\sb60 \bullet\tab `gradlew.bat` (Windows)
+\par
+\par This ensures everyone uses the same Gradle version.
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 3. Create the project structure (Gradle multi-module)\b0\fs24
+\par
+\par When starting from scratch, create the folder layout like this:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+restaurant5/\line
+\u9500?\u9472?\u9472? settings.gradle\line
+\u9500?\u9472?\u9472? build.gradle\line
+\u9500?\u9472?\u9472? common/\line
+\u9500?\u9472?\u9472? server/\line
+\u9500?\u9472?\u9472? customer/\line
+\u9500?\u9472?\u9472? kitchen/\line
+\u9492?\u9472?\u9472? admin/\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 3.1 `settings.gradle` (lists all modules)\b0\fs24
+\par
+\par This file tells Gradle what modules exist. You include:
+\par\pard\li360\sa60\sb60 \bullet\tab `common`, `server`, `customer`, `kitchen`, `admin`
+\par
+\par\pard\sa140\sb140\b\fs26 3.2 Root `build.gradle` (shared settings)\b0\fs24
+\par
+\par This file sets:
+\par\pard\li360\sa60\sb60 \bullet\tab Java version = **17**
+\par\pard\li360\sa60\sb60 \bullet\tab repositories (`mavenCentral()`)
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 4. Build the shared data model first (`common`)\b0\fs24
+\par
+\par Before you build networking, define the shared \u8220?shapes\u8221? of your data. This prevents confusion later.
+\par
+\par You create these core classes:
+\par
+\par\pard\li360\sa60\sb60 \bullet\tab **MenuItem**: one item on the menu (Burger, Pizza, etc.)
+\par\pard\li360\sa60\sb60 \bullet\tab id, name, category, price, description, imagePath, available
+\par\pard\li360\sa60\sb60 \bullet\tab **OrderItem**: one line inside an order (e.g. \u8220?2x Burger\u8221?, with optional notes)
+\par\pard\li360\sa60\sb60 \bullet\tab menuItem, quantity, specialInstructions
+\par\pard\li360\sa60\sb60 \bullet\tab **Order**: a full order (table number + list of items + status)
+\par\pard\li360\sa60\sb60 \bullet\tab orderId, tableNumber, items, status, createdAt, updatedAt, notes
+\par\pard\li360\sa60\sb60 \bullet\tab **OrderStatus**: allowed states
+\par\pard\li360\sa60\sb60 \bullet\tab RECEIVED \u8594? PREPARING \u8594? READY \u8594? COMPLETED (+ CANCELLED)
+\par
+\par Why this module exists:
+\par\pard\li360\sa60\sb60 \bullet\tab the server and all client apps share these same classes (so they agree on what \u8220?an order\u8221? means).
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 5. Backend design (simple picture)\b0\fs24
+\par
+\par Think of the backend like this:
+\par
+\par\pard\li360\sa60\sb60 \bullet\tab `RestaurantServer` = the doorman (accepts connections)
+\par\pard\li360\sa60\sb60 \bullet\tab `ClientHandler` = the waiter per customer (one per connected client)
+\par\pard\li360\sa60\sb60 \bullet\tab `OrderManager` = the kitchen notebook (stores menu/orders and can \u8220?announce\u8221? updates)
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 6. Implement the backend (server module)\b0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 6.1 `RestaurantServer` (accepts many clients)\b0\fs24
+\par
+\par What it does:
+\par 1. Opens port `9090`
+\par 2. Waits for someone to connect (`accept()`)
+\par 3. When a client connects, it creates a `ClientHandler` and runs it in a thread pool
+\par
+\par Why threads are needed:
+\par\pard\li360\sa60\sb60 \bullet\tab If 3 devices connect (customer + kitchen + admin), you must handle them at the same time.
+\par
+\par\pard\sa140\sb140\b\fs26 6.2 `ClientHandler` (talks to ONE connected client)\b0\fs24
+\par
+\par For each connected client it:
+\par 1. Reads **one line** from the socket
+\par 2. Treats that line as JSON
+\par 3. Looks at `type` and decides what to do
+\par 4. Sends back **one line** JSON response
+\par
+\par It also registers for broadcasts:
+\par\pard\li360\sa60\sb60 \bullet\tab when it connects: `orderManager.subscribe(out)`
+\par\pard\li360\sa60\sb60 \bullet\tab when it disconnects: `orderManager.unsubscribe(out)`
+\par
+\par\pard\sa140\sb140\b\fs26 6.3 `OrderManager` (shared state + broadcast)\b0\fs24
+\par
+\par This class holds:
+\par\pard\li360\sa60\sb60 \bullet\tab the menu (list of items)
+\par\pard\li360\sa60\sb60 \bullet\tab the orders (map of `orderId -> Order`)
+\par\pard\li360\sa60\sb60 \bullet\tab the connected client writers (for broadcasts)
+\par
+\par Important beginner point:
+\par\pard\li360\sa60\sb60 \bullet\tab many `ClientHandler`s can call it at the same time, so the storage must be thread-safe.
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 7. How messages work (JSON protocol)\b0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 7.1 Rule: one JSON per line\b0\fs24
+\par
+\par Every message is one JSON object and ends with Enter/newline.
+\par
+\par Example line:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+\{ "type": "GET_MENU" \}\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 7.2 Two kinds of messages\b0\fs24
+\par
+\par #### A) Request/Response (someone asks, server replies)
+\par
+\par Client sends a request, server replies with:
+\par\pard\li360\sa60\sb60 \bullet\tab `success` true/false
+\par\pard\li360\sa60\sb60 \bullet\tab `data` when success
+\par\pard\li360\sa60\sb60 \bullet\tab `error` when failure
+\par
+\par Clients also send an internal `id` and the server responds with `requestId` so the client can match replies.
+\par
+\par #### B) Broadcast (server announces to everyone)
+\par
+\par Server sends:
+\par\pard\li360\sa60\sb60 \bullet\tab `broadcastType`
+\par\pard\li360\sa60\sb60 \bullet\tab `data`
+\par
+\par Broadcasts are used for live updates (new orders, status changes, menu updates).
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 8. Commands (what the server can do)\b0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 8.1 `GET_MENU`\b0\fs24
+\par
+\par Goal: a client asks \u8220?what\u8217?s on the menu?\u8221?
+\par
+\par Request:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+\{ "type": "GET_MENU" \}\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par Response:
+\par\pard\li360\sa60\sb60 \bullet\tab list of menu items (with price + availability)
+\par
+\par\pard\sa140\sb140\b\fs26 8.2 `PLACE_ORDER`\b0\fs24
+\par
+\par Goal: customer places an order.
+\par
+\par Request:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+\{\line
+  "type": "PLACE_ORDER",\line
+  "tableNumber": 3,\line
+  "items": [\line
+    \{ "menuItemId": "B1", "quantity": 2, "specialInstructions": "no onions" \}\line
+  ]\line
+\}\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par Server steps (simple):
+\par 1. check table number is valid
+\par 2. check each menu item exists and is available
+\par 3. create an `Order`
+\par 4. store it in `OrderManager`
+\par 5. broadcast `NEW_ORDER` so kitchen/admin see it immediately
+\par
+\par\pard\sa140\sb140\b\fs26 8.3 `GET_ORDERS`\b0\fs24
+\par
+\par Goal: admin (or kitchen) asks for a list of orders, including older ones.
+\par
+\par Requests:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+\{ "type": "GET_ORDERS" \}\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par or filter:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+\{ "type": "GET_ORDERS", "status": "RECEIVED" \}\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 8.4 `UPDATE_ORDER_STATUS`\b0\fs24
+\par
+\par Goal: kitchen changes order status (RECEIVED \u8594? PREPARING \u8594? READY \u8594? COMPLETED).
+\par
+\par Request:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+\{ "type": "UPDATE_ORDER_STATUS", "orderId": "A1B2C3D4", "status": "PREPARING" \}\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par Server steps:
+\par 1. find the order
+\par 2. update its status
+\par 3. broadcast `ORDER_UPDATE` so customer + admin update their screens
+\par
+\par\pard\sa140\sb140\b\fs26 8.5 `ADD_MENU_ITEM`\b0\fs24
+\par
+\par Goal: admin adds a new menu item.
+\par
+\par Server steps:
+\par 1. create a new `MenuItem`
+\par 2. add it to the menu list
+\par 3. broadcast `MENU_UPDATED`
+\par
+\par\pard\sa140\sb140\b\fs26 8.6 `UPDATE_MENU_ITEM` (important: price changes)\b0\fs24
+\par
+\par Goal: admin edits a menu item (usually changing the price).
+\par
+\par Request:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+\{ "type": "UPDATE_MENU_ITEM", "itemId": "B2", "itemPrice": 12.99 \}\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par Server steps:
+\par 1. find the existing item
+\par 2. update its fields
+\par 3. broadcast `MENU_UPDATED` so customer screens can show the new price
+\par
+\par\pard\sa140\sb140\b\fs26 8.7 `TOGGLE_ITEM`\b0\fs24
+\par
+\par Goal: admin makes an item available/unavailable.
+\par
+\par Request:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+\{ "type": "TOGGLE_ITEM", "itemId": "B1", "available": false \}\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 9. How to run the whole system (step-by-step)\b0\fs24
+\par
+\par Open PowerShell in the project root:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+cd C:\\Users\\Hp\\OneDrive\\Desktop\\restaurant5\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 9.1 Run the server first\b0\fs24
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+.\\gradlew.bat :server:run --no-daemon\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 9.2 Run the apps (in separate terminals)\b0\fs24
+\par
+\par Customer:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+.\\gradlew.bat :customer:run --no-daemon\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par Kitchen:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+.\\gradlew.bat :kitchen:run --no-daemon\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par Admin:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+.\\gradlew.bat :admin:run --no-daemon\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par ---
+\par
+\par\pard\sa160\sb160\b\fs30 10. Common beginner problems (and fixes)\b0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 10.1 \u8220?Address already in use: bind\u8221?\b0\fs24
+\par
+\par Meaning: the port `9090` is already being used (an old server is still running).
+\par
+\par Fix:
+\par
+\par\pard\li360\ri360\sa120\sb120\f1\fs20
+netstat -ano | findstr ":9090"\line
+taskkill /PID <pid> /F\line
+\par\pard\sa120\sb120\f0\fs24
+\par
+\par\pard\sa140\sb140\b\fs26 10.2 Windows file locking (Gradle `processResources` fails)\b0\fs24
+\par
+\par Meaning: Windows is refusing to delete files under `build/` because they are in use.
+\par
+\par Fix pattern:
+\par 1. close the JavaFX app window
+\par 2. stop Java processes if needed
+\par 3. delete the module `build/` folder
+\par 4. run Gradle again
+\par
+\par
+\par
+}

@@ -16,3 +16,6 @@ build/
 pictures/
 LECTURE_OVERVIEW.md
 
+# Server persistence (menu.json/orders.json)
+server-data/
+

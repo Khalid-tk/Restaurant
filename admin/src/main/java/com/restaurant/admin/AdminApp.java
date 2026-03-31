@@ -154,16 +154,19 @@ public class AdminApp extends Application {
         Label nameLbl = new Label(name);
         nameLbl.getStyleClass().add("row-name");
 
-        Label catLbl = new Label(category);
-        catLbl.getStyleClass().addAll("row-category", catClass(category));
+        ComboBox<String> catEdit = new ComboBox<>();
+        catEdit.getItems().addAll(CATEGORIES);
+        catEdit.setValue(category);
+        catEdit.getStyleClass().add("admin-combo");
+        catEdit.setPrefWidth(150);
 
         TextField priceEdit = new TextField(String.format("%.2f", price));
         priceEdit.getStyleClass().add("price-edit-field");
         priceEdit.setPrefWidth(72);
         priceEdit.setPromptText("0.00");
-        priceEdit.setOnAction(e -> savePriceUpdate(id, priceEdit, item));
+        priceEdit.setOnAction(e -> savePriceUpdate(id, priceEdit, catEdit, item));
         priceEdit.focusedProperty().addListener((obs, wasF, isF) -> {
-            if (!isF) savePriceUpdate(id, priceEdit, item);
+            if (!isF) savePriceUpdate(id, priceEdit, catEdit, item);
         });
 
         Label dollarLbl = new Label("$");
@@ -172,7 +175,7 @@ public class AdminApp extends Application {
         HBox priceRow = new HBox(2, dollarLbl, priceEdit);
         priceRow.setAlignment(Pos.CENTER_LEFT);
 
-        VBox meta = new VBox(3, nameLbl, new HBox(8, catLbl, priceRow));
+        VBox meta = new VBox(3, nameLbl, new HBox(8, catEdit, priceRow));
         HBox.setHgrow(meta, Priority.ALWAYS);
 
         ToggleButton toggleBtn = new ToggleButton(avail ? "Available" : "Unavailable");
@@ -193,7 +196,7 @@ public class AdminApp extends Application {
         return row;
     }
 
-    private void savePriceUpdate(String itemId, TextField priceEdit, JsonObject item) {
+    private void savePriceUpdate(String itemId, TextField priceEdit, ComboBox<String> catEdit, JsonObject item) {
         String raw = priceEdit.getText().trim();
         double newPrice;
         try {
@@ -204,17 +207,23 @@ public class AdminApp extends Application {
             return;
         }
         double oldPrice = item.get("price").getAsDouble();
-        if (Math.abs(newPrice - oldPrice) < 0.001) return;
+        String oldCat = item.has("category") ? item.get("category").getAsString() : "";
+        String newCat = catEdit.getValue();
+        if (Math.abs(newPrice - oldPrice) < 0.001 && (newCat == null || newCat.equalsIgnoreCase(oldCat)))
+            return;
 
         JsonObject req = new JsonObject();
         req.addProperty("type", "UPDATE_MENU_ITEM");
         req.addProperty("itemId", itemId);
         req.addProperty("itemPrice", newPrice);
+        if (newCat != null && !newCat.isBlank()) req.addProperty("itemCategory", newCat);
 
         server.send(req, resp -> Platform.runLater(() -> {
             if (resp.has("success") && resp.get("success").getAsBoolean()) {
                 item.addProperty("price", newPrice);
+                if (newCat != null && !newCat.isBlank()) item.addProperty("category", newCat);
                 priceEdit.setText(String.format("%.2f", newPrice));
+                catEdit.setValue(newCat);
                 showToast("Price updated to $" + String.format("%.2f", newPrice));
             } else {
                 priceEdit.setText(String.format("%.2f", oldPrice));
