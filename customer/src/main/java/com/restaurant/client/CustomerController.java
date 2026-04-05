@@ -1,7 +1,9 @@
-package com.restaurant.customer;
+package com.restaurant.client;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.restaurant.common.MenuItem;
+import com.restaurant.model.MenuItem;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
@@ -9,7 +11,6 @@ import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
 import javafx.animation.SequentialTransition;
 import javafx.animation.Timeline;
-import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -30,19 +31,22 @@ import javafx.scene.text.TextAlignment;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
+import java.io.File;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import javafx.application.Platform;
+
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
-public class CustomerApp extends Application {
+public class CustomerController {
 
     private static final String RESTAURANT_NAME = "The Gradle Grill";
     private static final int    CART_PANEL_WIDTH = 344;
-
-    private static final List<String> CATEGORIES =
-            List.of("All", "Starters", "Mains", "Desserts", "Drinks");
 
     private static final Map<String, String> EMOJIS = Map.of(
             "B1",  "🍔", "B2",  "🍔",
@@ -64,17 +68,7 @@ public class CustomerApp extends Application {
             "DR1", "/images/cola.png",
             "DR2", "/images/orange juice.png");
 
-    private static final List<MenuItem> MENU = List.of(
-        new MenuItem("B1",  "Classic Burger",     "Beef patty, lettuce, tomato & house pickles",    9.99,  "Mains"),
-        new MenuItem("B2",  "Cheeseburger",        "Double beef patty with aged cheddar cheese",    11.49, "Mains"),
-        new MenuItem("P1",  "Margherita Pizza",    "San Marzano tomato, mozzarella & fresh basil",  12.99, "Mains"),
-        new MenuItem("P2",  "Pepperoni Pizza",     "Tomato, mozzarella & classic sliced pepperoni", 14.99, "Mains"),
-        new MenuItem("S1",  "Caesar Salad",        "Romaine, croutons, parmesan & Caesar dressing",  7.49, "Starters"),
-        new MenuItem("S2",  "Tomato Basil Soup",   "Roasted tomato cream with herb croutons",         5.99, "Starters"),
-        new MenuItem("D1",  "Chocolate Lava Cake", "Warm dark chocolate cake & vanilla ice cream",    5.49, "Desserts"),
-        new MenuItem("D2",  "Classic Ice Cream",   "Three scoops — your choice of flavour",           3.99, "Desserts"),
-        new MenuItem("DR1", "Cola",                "330 ml chilled can",                              2.49, "Drinks"),
-        new MenuItem("DR2", "Fresh Orange Juice",  "Freshly squeezed, 250 ml",                        2.99, "Drinks"));
+    private final List<MenuItem> menuItems = new ArrayList<>();
 
     private final List<CartItem> cart = new ArrayList<>();
     private String currentCategory = "All";
@@ -92,10 +86,10 @@ public class CustomerApp extends Application {
     private Label      serverStatusLbl;
     private Label      orderStatusLbl;
     private final List<Button> catButtons = new ArrayList<>();
+    private VBox categoryBarHost;
 
     private final ServerConnection server = new ServerConnection();
 
-    @Override
     public void start(Stage stage) {
         VBox leftPanel  = buildLeftPanel();
         VBox rightPanel = buildCartPanel();
@@ -108,7 +102,13 @@ public class CustomerApp extends Application {
         main.setTop(buildHeader());
         main.setCenter(content);
 
-        stackRoot = new StackPane(main);
+        VBox sidebar = buildTabletSidebar();
+        BorderPane shell = new BorderPane();
+        shell.getStyleClass().add("tablet-shell");
+        shell.setLeft(sidebar);
+        shell.setCenter(main);
+
+        stackRoot = new StackPane(shell);
         stackRoot.getStyleClass().add("scene-root");
 
         Scene scene = new Scene(stackRoot);
@@ -116,6 +116,7 @@ public class CustomerApp extends Application {
 
         stage.setTitle(RESTAURANT_NAME + " — Order");
         stage.setMaximized(true);
+        stage.setFullScreen(true);
         stage.setScene(scene);
         stage.show();
 
@@ -123,6 +124,23 @@ public class CustomerApp extends Application {
         server.setBroadcastListener(this::onBroadcast);
         server.connect();
         stage.setOnCloseRequest(e -> server.disconnect());
+    }
+
+    private VBox buildTabletSidebar() {
+        Label brand = new Label("GG");
+        brand.getStyleClass().add("sidebar-brand");
+        Label navMenu = new Label("Menu");
+        navMenu.getStyleClass().addAll("sidebar-nav", "sidebar-nav-active");
+        Label navCart = new Label("Cart");
+        navCart.getStyleClass().add("sidebar-nav");
+        Region grow = new Region();
+        VBox.setVgrow(grow, Priority.ALWAYS);
+        Label hint = new Label("Self\norder");
+        hint.getStyleClass().add("sidebar-hint");
+        VBox side = new VBox(18, brand, navMenu, navCart, grow, hint);
+        side.getStyleClass().add("tablet-sidebar");
+        side.setPadding(new Insets(20, 14, 20, 14));
+        return side;
     }
 
     private HBox buildHeader() {
@@ -197,16 +215,26 @@ public class CustomerApp extends Application {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        VBox panel = new VBox(buildCategoryBar(), scroll);
+        categoryBarHost = new VBox();
+        rebuildCategoryBar();
+
+        VBox panel = new VBox(categoryBarHost, scroll);
         panel.getStyleClass().add("menu-area");
         return panel;
     }
 
-    private HBox buildCategoryBar() {
+    private List<String> categoryList() {
+        Set<String> set = new LinkedHashSet<>();
+        set.add("All");
+        for (MenuItem m : menuItems) set.add(m.getCategory());
+        return List.copyOf(set);
+    }
+
+    private void rebuildCategoryBar() {
         catButtons.clear();
         HBox bar = new HBox(8);
         bar.getStyleClass().add("category-bar");
-        for (String cat : CATEGORIES) {
+        for (String cat : categoryList()) {
             Button btn = new Button(cat);
             btn.getStyleClass().add("category-chip");
             if (cat.equals(currentCategory)) btn.getStyleClass().add("category-chip-active");
@@ -214,7 +242,7 @@ public class CustomerApp extends Application {
             catButtons.add(btn);
             bar.getChildren().add(btn);
         }
-        return bar;
+        categoryBarHost.getChildren().setAll(bar);
     }
 
     private void selectCategory(String cat, Button active) {
@@ -238,7 +266,8 @@ public class CustomerApp extends Application {
         menuGrid.getChildren().clear();
         String q = searchField == null ? "" : searchField.getText().trim().toLowerCase();
 
-        List<MenuItem> filtered = MENU.stream()
+        List<MenuItem> filtered = menuItems.stream()
+            .filter(MenuItem::isAvailable)
             .filter(m -> currentCategory.equals("All") || m.getCategory().equals(currentCategory))
             .filter(m -> q.isEmpty()
                     || m.getName().toLowerCase().contains(q)
@@ -255,29 +284,7 @@ public class CustomerApp extends Application {
     }
 
     private VBox buildMenuCard(MenuItem item) {
-        final javafx.scene.Node imgContent;
-        String imgPath = FOOD_IMAGES.get(item.getId());
-        if (imgPath != null) {
-            var url = getClass().getResource(imgPath);
-            if (url != null) {
-                Region photo = new Region();
-                photo.setMinHeight(148);
-                photo.setPrefHeight(148);
-                photo.setMaxSize(Double.MAX_VALUE, 148);
-                photo.setStyle(
-                    "-fx-background-image: url('" + url.toExternalForm().replace("'", "\\'") + "');" +
-                    "-fx-background-size: cover;" +
-                    "-fx-background-position: center center;" +
-                    "-fx-background-repeat: no-repeat;" +
-                    "-fx-background-radius: 16 16 0 0;"
-                );
-                imgContent = photo;
-            } else {
-                imgContent = makeGeneratedView(item);
-            }
-        } else {
-            imgContent = makeGeneratedView(item);
-        }
+        final javafx.scene.Node imgContent = resolveCardImage(item);
         Region gradient = new Region();
         gradient.getStyleClass().add("card-img-gradient");
         gradient.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
@@ -339,7 +346,39 @@ public class CustomerApp extends Application {
         return card;
     }
 
-    
+    private javafx.scene.Node resolveCardImage(MenuItem item) {
+        String serverImg = item.getImagePath();
+        if (serverImg != null && !serverImg.isBlank()) {
+            File f = new File(serverImg);
+            if (f.isFile()) {
+                return backgroundImageRegion(f.toURI().toString().replace("'", "\\'"));
+            }
+        }
+        String bundled = FOOD_IMAGES.get(item.getId());
+        if (bundled != null) {
+            var url = getClass().getResource(bundled);
+            if (url != null) {
+                return backgroundImageRegion(url.toExternalForm().replace("'", "\\'"));
+            }
+        }
+        return makeGeneratedView(item);
+    }
+
+    private Region backgroundImageRegion(String url) {
+        Region photo = new Region();
+        photo.setMinHeight(148);
+        photo.setPrefHeight(148);
+        photo.setMaxSize(Double.MAX_VALUE, 148);
+        photo.setStyle(
+                "-fx-background-image: url('" + url + "');" +
+                "-fx-background-size: cover;" +
+                "-fx-background-position: center center;" +
+                "-fx-background-repeat: no-repeat;" +
+                "-fx-background-radius: 16 16 0 0;"
+        );
+        return photo;
+    }
+
     private ImageView makeGeneratedView(MenuItem item) {
         javafx.scene.image.Image img =
                 ImageGenerator.forItem(item.getId(), item.getCategory(), item.getName());
@@ -460,7 +499,12 @@ public class CustomerApp extends Application {
         HBox qtyBox = new HBox(4, minusBtn, qtyLbl, plusBtn);
         qtyBox.setAlignment(Pos.CENTER_LEFT);
 
-        VBox info = new VBox(3, nameLbl, qtyBox);
+        TextField noteField = new TextField(ci.notes);
+        noteField.setPromptText("Custom note…");
+        noteField.getStyleClass().add("cart-note-field");
+        noteField.textProperty().addListener((obs, o, n) -> ci.notes = n != null ? n.strip() : "");
+
+        VBox info = new VBox(3, nameLbl, qtyBox, noteField);
         HBox.setHgrow(info, Priority.ALWAYS);
 
         Label priceLbl = new Label(String.format("$%.2f", ci.subtotal()));
@@ -481,7 +525,12 @@ public class CustomerApp extends Application {
 
     private void addToCart(MenuItem item) {
         for (CartItem ci : cart) {
-            if (ci.menuItem.equals(item)) { ci.quantity++; refreshCart(); showToast("+" + item.getName()); return; }
+            if (ci.menuItem.equals(item) && ci.notes.isBlank()) {
+                ci.quantity++;
+                refreshCart();
+                showToast("+" + item.getName());
+                return;
+            }
         }
         cart.add(new CartItem(item));
         refreshCart();
@@ -519,7 +568,7 @@ public class CustomerApp extends Application {
         placeOrderBtn.setText("Sending…");
 
         List<ServerConnection.OrderLineItem> items = cart.stream()
-            .map(ci -> new ServerConnection.OrderLineItem(ci.menuItem.getId(), ci.quantity))
+            .map(ci -> new ServerConnection.OrderLineItem(ci.menuItem.getId(), ci.quantity, ci.notes))
             .toList();
 
         server.placeOrder(tableNumber, items,
@@ -567,8 +616,38 @@ public class CustomerApp extends Application {
         }
     }
 
+    private void loadMenuFromServer() {
+        server.getMenu(arr -> Platform.runLater(() -> {
+            menuItems.clear();
+            for (JsonElement el : arr) {
+                JsonObject o = el.getAsJsonObject();
+                String id = o.get("id").getAsString();
+                String name = o.get("name").getAsString();
+                String cat = o.has("category") ? o.get("category").getAsString() : "Mains";
+                double price = o.has("price") ? o.get("price").getAsDouble() : 0;
+                String desc = o.has("description") && !o.get("description").isJsonNull()
+                        ? o.get("description").getAsString() : "";
+                MenuItem m = new MenuItem(id, name, desc, price, cat);
+                if (o.has("available") && !o.get("available").isJsonNull())
+                    m.setAvailable(o.get("available").getAsBoolean());
+                if (o.has("imagePath") && !o.get("imagePath").isJsonNull()) {
+                    String p = o.get("imagePath").getAsString();
+                    if (p != null && !p.isBlank()) m.setImagePath(p);
+                }
+                menuItems.add(m);
+            }
+            if (!categoryList().contains(currentCategory)) currentCategory = "All";
+            rebuildCategoryBar();
+            rebuildMenuGrid();
+        }), err -> Platform.runLater(() -> showToast("⚠ Menu: " + err)));
+    }
+
     private void onBroadcast(JsonObject msg) {
         String type = msg.has("broadcastType") ? msg.get("broadcastType").getAsString() : "";
+        if ("MENU_UPDATED".equals(type) || "MENU_DELETED".equals(type)) {
+            loadMenuFromServer();
+            return;
+        }
         if ("ORDER_UPDATE".equals(type) && activeOrderId != null) {
             JsonObject data = msg.getAsJsonObject("data");
             if (data != null && activeOrderId.equals(
@@ -584,7 +663,8 @@ public class CustomerApp extends Application {
     private void onConnectionStateChanged(ServerConnection.State state) {
         switch (state) {
             case CONNECTED    -> { serverStatusLbl.setText("● Online");
-                                   serverStatusLbl.getStyleClass().setAll("server-status", "status-connected"); }
+                                   serverStatusLbl.getStyleClass().setAll("server-status", "status-connected");
+                                   loadMenuFromServer(); }
             case CONNECTING   -> { serverStatusLbl.setText("● Connecting…");
                                    serverStatusLbl.getStyleClass().setAll("server-status", "status-connecting"); }
             case ERROR, DISCONNECTED -> {
@@ -660,10 +740,9 @@ public class CustomerApp extends Application {
     static class CartItem {
         final MenuItem menuItem;
         int quantity;
+        String notes = "";
         CartItem(MenuItem item) { this.menuItem = item; this.quantity = 1; }
         double subtotal() { return menuItem.getPrice() * quantity; }
     }
-
-    public static void main(String[] args) { launch(args); }
 }
 

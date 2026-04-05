@@ -363,3 +363,63 @@
 .badge-completed { -fx-background-color: #F3F4F6; -fx-text-fill: #6B7280; }
 .badge-cancelled { -fx-background-color: #FEE2E2; -fx-text-fill: #B91C1C; }
 .badge-default   { -fx-background-color: #F0F5F2; -fx-text-fill: #374151; }
+
+.admin-sidebar {
+    -fx-background-color: #0F172A;
+    -fx-border-color:    transparent #E2E8F0 transparent transparent;
+    -fx-border-width:    0 1 0 0;
+}
+.admin-nav-btn {
+    -fx-font-family: "Segoe UI", "Inter", "Roboto", "System";
+    -fx-font-size:  14px;
+    -fx-font-weight: 600;
+    -fx-text-fill:   #CBD5E1;
+    -fx-background-color: transparent;
+    -fx-background-radius: 10;
+    -fx-padding: 10 12 10 12;
+}
+.admin-nav-btn:selected {
+    -fx-text-fill: #0F172A;
+    -fx-background-color: #38BDF8;
+}
+.analytics-panel {
+    -fx-background-color: #FAFBFC;
+}
+.analytics-stat {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #0B1215;
+}
+.danger-btn {
+    -fx-background-color: #FEE2E2;
+    -fx-text-fill: #B91C1C;
+    -fx-font-weight: 600;
+    -fx-background-radius: 8;
+    -fx-padding: 6 10 6 10;
+}
+.danger-btn:hover {
+    -fx-background-color: #FECACA;
+}
+.analytics-subhead {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #334155;
+}
+.popular-item-name {
+    -fx-font-size: 13px;
+    -fx-text-fill: #0B1215;
+}
+.popular-item-qty {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1A9E55;
+    -fx-min-width: 36;
+}
+.popular-bar .bar {
+    -fx-background-color: linear-gradient(to right, #38BDF8, #1A9E55);
+    -fx-background-radius: 6;
+}
+.popular-bar .track {
+    -fx-background-color: #E2E8F0;
+    -fx-background-radius: 6;
+}

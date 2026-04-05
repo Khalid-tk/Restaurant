@@ -1,6 +1,7 @@
 package com.restaurant.server.net;
 
 import com.restaurant.server.OrderManager;
+import com.restaurant.util.Database;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -83,4 +84,31 @@ public class RestaurantServer {
 
     public int getPort()        { return port; }
     public boolean isRunning()  { return running; }
+
+    public static void main(String[] args) {
+        int port = DEFAULT_PORT;
+        if (args.length > 0) {
+            try {
+                port = Integer.parseInt(args[0].trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+
+        OrderManager orderManager = new OrderManager();
+        RestaurantServer server   = new RestaurantServer(port, orderManager);
+
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            System.out.println("\n[RestaurantServer] Stopping…");
+            server.stop();
+            Database.closeQuietly();
+        }, "shutdown-hook"));
+
+        try {
+            server.start();
+        } catch (IOException e) {
+            System.err.println("[RestaurantServer] Failed to start: " + e.getMessage());
+            Database.closeQuietly();
+            System.exit(1);
+        }
+    }
 }

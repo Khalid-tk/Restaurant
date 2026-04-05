@@ -1,4 +1,4 @@
-package com.restaurant.customer;
+package com.restaurant.client;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -28,7 +28,11 @@ public class ServerConnection {
 
     public enum State { DISCONNECTED, CONNECTING, CONNECTED, ERROR }
 
-    public record OrderLineItem(String menuItemId, int quantity) {}
+    public record OrderLineItem(String menuItemId, int quantity, String notes) {
+        public OrderLineItem(String menuItemId, int quantity) {
+            this(menuItemId, quantity, "");
+        }
+    }
 
     public record PlaceOrderResult(String orderId, double total) {}
 
@@ -104,6 +108,8 @@ public class ServerConnection {
             JsonObject item = new JsonObject();
             item.addProperty("menuItemId", li.menuItemId());
             item.addProperty("quantity",   li.quantity());
+            String n = li.notes() != null ? li.notes().strip() : "";
+            if (!n.isEmpty()) item.addProperty("specialInstructions", n);
             arr.add(item);
         }
         req.add("items", arr);

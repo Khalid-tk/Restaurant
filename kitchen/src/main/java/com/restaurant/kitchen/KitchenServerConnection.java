@@ -73,6 +73,12 @@ public class KitchenServerConnection {
         send(req, null);
     }
 
+    public void requestOrders(java.util.function.Consumer<JsonObject> callback) {
+        JsonObject req = new JsonObject();
+        req.addProperty("type", "GET_ORDERS");
+        send(req, callback);
+    }
+
     public void disconnect() {
         writerEx.submit(() -> { stopReader(); closeSocket(); setState(State.DISCONNECTED); });
     }

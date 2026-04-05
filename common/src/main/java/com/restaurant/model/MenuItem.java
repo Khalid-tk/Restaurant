@@ -1,4 +1,4 @@
-package com.restaurant.common;
+package com.restaurant.model;
 
 import java.util.Objects;
 

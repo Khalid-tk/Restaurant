@@ -4,9 +4,9 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
-import com.restaurant.common.MenuItem;
-import com.restaurant.common.Order;
-import com.restaurant.common.OrderStatus;
+import com.restaurant.model.MenuItem;
+import com.restaurant.model.Order;
+import com.restaurant.model.OrderStatus;
 import com.restaurant.server.OrderManager;
 import com.restaurant.server.protocol.MenuItemDto;
 import com.restaurant.server.protocol.OrderDto;
@@ -31,6 +31,8 @@ public class ClientHandler implements Runnable {
     private static final String CMD_ADD_MENU_ITEM        = "ADD_MENU_ITEM";
     private static final String CMD_UPDATE_MENU_ITEM     = "UPDATE_MENU_ITEM";
     private static final String CMD_TOGGLE_ITEM          = "TOGGLE_ITEM";
+    private static final String CMD_DELETE_MENU_ITEM     = "DELETE_MENU_ITEM";
+    private static final String CMD_GET_ANALYTICS         = "GET_ANALYTICS";
 
     private final Socket       socket;
     private final OrderManager orderManager;
@@ -95,9 +97,12 @@ public class ClientHandler implements Runnable {
             case CMD_ADD_MENU_ITEM        -> handleAddMenuItem(req, reqId);
             case CMD_UPDATE_MENU_ITEM    -> handleUpdateMenuItem(req, reqId);
             case CMD_TOGGLE_ITEM          -> handleToggleItem(req, reqId);
+            case CMD_DELETE_MENU_ITEM     -> handleDeleteMenuItem(req, reqId);
+            case CMD_GET_ANALYTICS        -> handleGetAnalytics(req, reqId);
             default -> Response.error(req.getType(),
                 "Unknown command '" + req.getType() + "'. Supported: "
-                + "PLACE_ORDER, GET_MENU, GET_ORDERS, UPDATE_ORDER_STATUS, ADD_MENU_ITEM, TOGGLE_ITEM",
+                + "PLACE_ORDER, GET_MENU, GET_ORDERS, UPDATE_ORDER_STATUS, ADD_MENU_ITEM, "
+                + "UPDATE_MENU_ITEM, TOGGLE_ITEM, DELETE_MENU_ITEM, GET_ANALYTICS",
                 reqId);
         };
 
@@ -128,7 +133,12 @@ public class ClientHandler implements Runnable {
         }
 
         order.setStatus(OrderStatus.RECEIVED);
-        orderManager.registerOrder(order);
+        try {
+            orderManager.registerOrder(order);
+        } catch (RuntimeException ex) {
+            String detail = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
+            return Response.error(CMD_PLACE_ORDER, "Could not save order: " + detail, reqId);
+        }
 
         JsonObject bc = broadcast("NEW_ORDER", OrderDto.from(order));
         orderManager.broadcast(gson.toJson(bc));
@@ -243,7 +253,31 @@ public class ClientHandler implements Runnable {
             return Response.error(CMD_TOGGLE_ITEM, "Item '" + req.getItemId() + "' not found", reqId);
 
         Optional<MenuItem> item = orderManager.findMenuItemById(req.getItemId());
-        return Response.ok(CMD_TOGGLE_ITEM, item.map(MenuItemDto::from).orElse(null), reqId);
+        MenuItemDto dto = item.map(MenuItemDto::from).orElse(null);
+        orderManager.broadcast(gson.toJson(broadcast("MENU_UPDATED", dto)));
+        return Response.ok(CMD_TOGGLE_ITEM, dto, reqId);
+    }
+
+    private Response handleDeleteMenuItem(Request req, String reqId) {
+        if (req.getItemId() == null || req.getItemId().isBlank())
+            return Response.error(CMD_DELETE_MENU_ITEM, "Missing 'itemId'", reqId);
+        String err = orderManager.removeMenuItem(req.getItemId());
+        if (err != null)
+            return Response.error(CMD_DELETE_MENU_ITEM, err, reqId);
+        JsonObject payload = new JsonObject();
+        payload.addProperty("id", req.getItemId());
+        orderManager.broadcast(gson.toJson(broadcast("MENU_DELETED", payload)));
+        return Response.ok(CMD_DELETE_MENU_ITEM, payload, reqId);
+    }
+
+    private Response handleGetAnalytics(Request req, String reqId) {
+        var snap = orderManager.getAnalyticsToday();
+        JsonObject data = new JsonObject();
+        data.addProperty("totalOrdersToday", snap.totalOrdersToday());
+        data.addProperty("revenueToday", snap.revenueToday());
+        data.add("popularItems", gson.toJsonTree(snap.popularItems()));
+        data.add("revenueByDay", gson.toJsonTree(orderManager.getRevenueByDay(14)));
+        return Response.ok(CMD_GET_ANALYTICS, data, reqId);
     }
 
     private JsonObject broadcast(String broadcastType, Object data) {

@@ -11,7 +11,7 @@ ext {
 }
 
 application {
-    mainClass = 'com.restaurant.customer.CustomerApp'
+    mainClass = 'com.restaurant.client.CustomerApp'
 }
 
 dependencies {

@@ -1,7 +1,7 @@
 package com.restaurant.server.protocol;
 
-import com.restaurant.common.Order;
-import com.restaurant.common.OrderItem;
+import com.restaurant.model.Order;
+import com.restaurant.model.OrderItem;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;

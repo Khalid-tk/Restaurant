@@ -1,4 +1,4 @@
-package com.restaurant.common;
+package com.restaurant.model;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -39,16 +39,27 @@ public class Order {
     }
 
     public Order(String orderId, int tableNumber, String customerName) {
+        this(orderId, tableNumber, customerName, LocalDateTime.now(), LocalDateTime.now(),
+                OrderStatus.RECEIVED, "");
+    }
+
+    /**
+     * Restores an order from SQLite. Line items must be added with {@link #addItem(MenuItem, int, String)} after construction.
+     */
+    public Order(String orderId, int tableNumber, String customerName,
+                 LocalDateTime createdAt, LocalDateTime updatedAt,
+                 OrderStatus status, String notes) {
         if (tableNumber < 1) throw new IllegalArgumentException("tableNumber must be >= 1");
-        this.orderId      = (orderId != null && !orderId.isBlank())
-                            ? orderId.strip()
-                            : UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        if (orderId == null || orderId.isBlank())
+            throw new IllegalArgumentException("orderId must not be blank");
+        this.orderId      = orderId.strip();
         this.tableNumber  = tableNumber;
         this.customerName = customerName == null ? "" : customerName.strip();
         this.items        = new ArrayList<>();
-        this.status       = OrderStatus.RECEIVED;
-        this.createdAt    = LocalDateTime.now();
-        this.updatedAt    = this.createdAt;
+        this.createdAt    = createdAt != null ? createdAt : LocalDateTime.now();
+        this.updatedAt    = updatedAt != null ? updatedAt : this.createdAt;
+        this.status       = status != null ? status : OrderStatus.RECEIVED;
+        this.notes        = notes == null ? "" : notes.strip();
     }
 
     public void addItem(MenuItem menuItem) {

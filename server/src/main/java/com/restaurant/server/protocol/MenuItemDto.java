@@ -1,6 +1,6 @@
 package com.restaurant.server.protocol;
 
-import com.restaurant.common.MenuItem;
+import com.restaurant.model.MenuItem;
 
 public class MenuItemDto {
 

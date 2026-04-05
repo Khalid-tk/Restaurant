@@ -6,6 +6,41 @@
 .scene-root  { -fx-background-color: #F4F9F6; }
 .main-layout { -fx-background-color: #F4F9F6; }
 
+.tablet-shell {
+    -fx-background-color: #F4F9F6;
+}
+.tablet-sidebar {
+    -fx-background-color: #0F172A;
+    -fx-min-width: 88;
+    -fx-pref-width: 88;
+    -fx-max-width: 88;
+    -fx-alignment: top-center;
+}
+.sidebar-brand {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #38BDF8;
+}
+.sidebar-nav {
+    -fx-font-family: "Segoe UI", "Inter", "Roboto", "System";
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #94A3B8;
+}
+.sidebar-nav-active {
+    -fx-text-fill: #F8FAFC;
+}
+.sidebar-hint {
+    -fx-font-size: 11px;
+    -fx-text-fill: #64748B;
+    -fx-text-alignment: center;
+}
+.cart-note-field {
+    -fx-font-size: 11px;
+    -fx-background-radius: 8;
+    -fx-padding: 4 8 4 8;
+}
+
 .header-bar {
     -fx-background-color: #FFFFFF;
     -fx-padding:          0 28 0 28;

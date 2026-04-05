@@ -1,4 +1,4 @@
-package com.restaurant.customer;
+package com.restaurant.client;
 
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
